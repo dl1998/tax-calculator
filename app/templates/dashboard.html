@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - PIT-38 Tax{% endblock %}
+{% block content %}
+<div class="space-y-8">
+  <div>
+    <h1 class="text-3xl font-bold text-white mb-2">Dashboard</h1>
+    <p class="text-gray-400">Track ESPP, RSU, and market stock transactions and calculate Polish capital gains tax.</p>
+  </div>
+
+  <div class="rounded-xl bg-[#161b22] border border-[#2d333b] p-6">
+    <h2 class="text-lg font-semibold text-white mb-1">Tax Forecast {{ year }}</h2>
+    <p class="text-sm text-gray-400 mb-4">Total (forecast) for selected year {{ year }}</p>
+    {% if tax_forecast.sales %}
+    <div class="grid md:grid-cols-2 gap-6">
+      <div>
+        <p class="text-sm text-gray-400 uppercase tracking-wider mb-1">Income (Przychód)</p>
+        <p class="text-2xl font-mono font-semibold {% if tax_forecast.total_income_pln >= 0 %}text-[#e4a853]{% else %}text-red-400{% endif %}">
+          {{ "{:.2f}".format(tax_forecast.total_income_pln) }} PLN
+        </p>
+        {% if total_income_usd is not none %}
+        <p class="text-sm text-gray-500 mt-1">≈ {{ "{:.2f}".format(total_income_usd) }} USD</p>
+        {% endif %}
+      </div>
+      <div>
+        <p class="text-sm text-gray-400 uppercase tracking-wider mb-1">Tax (19%)</p>
+        <p class="text-2xl font-mono font-semibold text-[#e4a853]">
+          {{ "{:.2f}".format(tax_forecast.tax_pln) }} PLN
+        </p>
+        {% if tax_usd is not none %}
+        <p class="text-sm text-gray-500 mt-1">≈ {{ "{:.2f}".format(tax_usd) }} USD</p>
+        {% endif %}
+      </div>
+    </div>
+    <a href="/tax/{{ year }}" class="inline-block mt-4 text-sm text-[#e4a853] hover:text-[#f0c674] transition">View full tax report →</a>
+    {% else %}
+    <p class="text-gray-500">No sales in {{ year }} – no tax due yet.</p>
+    <a href="/tax/{{ year }}" class="inline-block mt-2 text-sm text-[#e4a853] hover:text-[#f0c674] transition">View tax report →</a>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+        <h2 class="text-xl font-semibold text-white">Operations</h2>
+        <div class="flex items-center gap-2">
+          <label class="text-sm text-gray-400">Year:</label>
+          <select id="year-select"
+            onchange="window.location.href='/?year='+this.value"
+            class="px-3 py-2 rounded-lg bg-[#161b22] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853]"
+          >
+            {% for y in available_years %}
+            <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <button
+        onclick="openAddOperation()"
+        class="px-4 py-2 rounded-lg bg-[#e4a853] text-[#0d1117] font-semibold hover:bg-[#f0c674] transition"
+      >
+        + Add Operation
+      </button>
+    </div>
+
+    <div id="operations-list">
+      {% if operations %}
+      <div class="overflow-x-auto rounded-xl border border-[#2d333b]">
+        <table class="w-full text-left">
+          <thead class="bg-[#161b22]">
+            <tr>
+              <th class="px-4 py-3 text-gray-400 font-medium">Date</th>
+              <th class="px-4 py-3 text-gray-400 font-medium">Type</th>
+              <th class="px-4 py-3 text-gray-400 font-medium">Stock</th>
+              <th class="px-4 py-3 text-gray-400 font-medium">Qty</th>
+              <th class="px-4 py-3 text-gray-400 font-medium">Price</th>
+              <th class="px-4 py-3 text-gray-400 font-medium">Total</th>
+              <th class="px-4 py-3 text-gray-400 font-medium">Rate</th>
+              <th class="px-4 py-3 text-gray-400 font-medium">Fee</th>
+              <th class="px-4 py-3 text-gray-400 font-medium w-24">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for op in operations %}
+            <tr class="border-t border-[#2d333b] hover:bg-[#161b22]/50" id="op-row-{{ op.id }}">
+              <td class="px-4 py-3 font-mono text-sm">{{ op.date }}</td>
+              <td class="px-4 py-3">
+                <span class="px-2 py-0.5 rounded text-xs {% if op.type.value == 'buy' %}bg-emerald-500/20 text-emerald-400{% else %}bg-amber-500/20 text-amber-400{% endif %}">
+                  {{ op.type.value }}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-gray-300">{{ op.stock_type.value }}</td>
+              <td class="px-4 py-3 font-mono">{{ op.quantity }}</td>
+              <td class="px-4 py-3 font-mono">{{ op.price_per_stock }} {{ op.currency }}</td>
+              <td class="px-4 py-3 text-sm">
+                <span class="text-gray-300">{{ "%.2f"|format(op.quantity * op.price_per_stock) }} {{ op.currency }}</span>
+                <span class="text-gray-500 mx-1">/</span>
+                <span class="text-[#e4a853]">{{ "%.2f"|format(op.quantity * op.price_per_stock * (op.currency_rate or 0)) }} PLN</span>
+              </td>
+              <td class="px-4 py-3 font-mono">{{ op.currency_rate or '-' }}</td>
+              <td class="px-4 py-3 font-mono">{{ op.fee or '-' }}</td>
+              <td class="px-4 py-3 flex gap-2">
+                <button
+                  onclick="openEditOperation('{{ op.id }}')"
+                  class="text-[#e4a853] hover:text-[#f0c674] text-sm"
+                >
+                  Edit
+                </button>
+                <button
+                  hx-delete="/api/operations/{{ op.id }}"
+                  hx-swap="none"
+                  hx-confirm="Delete this operation?"
+                  hx-on::after-request="if(event.detail.successful) document.getElementById('op-row-{{ op.id }}').remove()"
+                  class="text-red-400 hover:text-red-300 text-sm"
+                >
+                  Delete
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="py-16 text-center rounded-xl border border-[#2d333b] bg-[#161b22]/30">
+        <p class="text-gray-500 mb-4">No operations in {{ year }}.</p>
+        <button
+          class="px-4 py-2 rounded-lg bg-[#e4a853] text-[#0d1117] font-semibold hover:bg-[#f0c674] transition"
+          onclick="openAddOperation()"
+        >
+          + Add Operation
+        </button>
+      </div>
+      {% endif %}
+    </div>
+
+    <div id="operation-dialog" class="fixed inset-0 z-50 hidden">
+      <div class="fixed inset-0 bg-black/60" onclick="closeOperationDialog()"></div>
+      <div class="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div class="rounded-xl bg-[#161b22] border border-[#2d333b] overflow-hidden shadow-2xl">
+          <div class="px-6 py-4 border-b border-[#2d333b]">
+            <h2 id="operation-dialog-title" class="text-lg font-semibold text-white">Add Operation</h2>
+            <p id="operation-dialog-desc" class="text-sm text-gray-400 mt-0.5">Record a buy or sell transaction for ESPP, RSU, or market stock.</p>
+          </div>
+        <form id="operation-form" method="post" action="/operations" class="p-6">
+          <input type="hidden" name="redirect_year" value="{{ year }}">
+          <div class="grid md:grid-cols-2 gap-8">
+            <section class="space-y-4">
+              <h3 class="text-sm font-medium text-[#e4a853] uppercase tracking-wider">Operation</h3>
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm text-gray-400 mb-1.5">Type</label>
+                  <select name="type" required class="w-full px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition">
+                    <option value="buy">Buy</option>
+                    <option value="sell">Sell</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-sm text-gray-400 mb-1.5">Stock Type</label>
+                  <select name="stock_type" id="stock-type-select" required class="w-full px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition">
+                    <option value="ESPP">ESPP</option>
+                    <option value="RSU">RSU</option>
+                    <option value="STOCK">Stock (market)</option>
+                  </select>
+                  <p id="stock-type-help" class="text-xs text-gray-500 mt-1.5">ESPP: You paid for shares (cost deducted from salary, discount applied). Tax = gain only (sell - buy).</p>
+                </div>
+                <input type="hidden" name="year" value="{{ year }}">
+                <div id="add-date-fields" class="sm:col-span-2 space-y-2">
+                  <label class="block text-sm text-gray-400">Month & Day (year {{ year }})</label>
+                  <div class="flex gap-3">
+                    <select name="month" id="month-select" class="px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition">
+                      {% for m in range(1, 13) %}
+                      <option value="{{ m }}">{{ m }}</option>
+                      {% endfor %}
+                    </select>
+                    <input type="number" name="day" id="day-input" min="1" max="31" value="1" required placeholder="Day" class="w-24 px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition">
+                  </div>
+                </div>
+                <div id="edit-date-field" class="sm:col-span-2 hidden">
+                  <label class="block text-sm text-gray-400 mb-1.5">Date</label>
+                  <input type="date" name="date" id="date-input" class="w-full px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition">
+                </div>
+              </div>
+            </section>
+
+            <section class="space-y-4">
+              <h3 class="text-sm font-medium text-[#e4a853] uppercase tracking-wider">Transaction</h3>
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm text-gray-400 mb-1.5">Quantity</label>
+                  <input type="number" name="quantity" step="0.0001" required placeholder="e.g. 10" class="w-full px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition">
+                </div>
+                <div>
+                  <label class="block text-sm text-gray-400 mb-1.5">Price per Stock</label>
+                  <input type="number" name="price_per_stock" id="price-per-stock-input" step="0.01" required placeholder="ESPP: your purchase price" class="w-full px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition">
+                </div>
+                <div>
+                  <label class="block text-sm text-gray-400 mb-1.5">Currency</label>
+                  <select name="currency" id="currency-select" class="w-full px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition">
+                    <option value="USD" selected>USD</option>
+                    <option value="EUR">EUR</option>
+                    <option value="GBP">GBP</option>
+                    <option value="CHF">CHF</option>
+                    <option value="PLN">PLN</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-sm text-gray-400 mb-1.5">Fee (optional)</label>
+                  <input type="number" name="fee" step="0.01" placeholder="0" class="w-full px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition">
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="mt-6 pt-6 border-t border-[#2d333b]">
+            <h3 id="currency-rate-label" class="text-sm font-medium text-[#e4a853] uppercase tracking-wider mb-4">Currency Rate (USD→PLN)</h3>
+            <div class="flex flex-col sm:flex-row gap-3 max-w-md">
+              <input type="number" name="currency_rate" step="0.0001" placeholder="Leave empty to fetch from NBP" class="flex-1 px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition placeholder-gray-500">
+              <button type="button" id="fetch-rate-btn" class="px-4 py-2.5 rounded-lg bg-[#e4a853]/20 text-[#e4a853] hover:bg-[#e4a853]/30 font-medium transition flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                Fetch NBP Rate
+              </button>
+            </div>
+            <p class="text-xs text-gray-500 mt-2">Uses rate for the transaction date. Falls back to last available rate on weekends.</p>
+          </div>
+
+          <div class="mt-6 flex flex-wrap gap-3">
+            <button type="submit" class="px-5 py-2.5 rounded-lg bg-[#e4a853] text-[#0d1117] font-semibold hover:bg-[#f0c674] transition">
+              Save Operation
+            </button>
+            <button type="button" onclick="closeOperationDialog()" class="px-5 py-2.5 rounded-lg border border-[#2d333b] text-gray-400 hover:text-white hover:border-gray-500 transition">
+              Cancel
+            </button>
+          </div>
+        </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const stockTypeSelect = document.getElementById('stock-type-select');
+  const stockTypeHelp = document.getElementById('stock-type-help');
+  const priceInput = document.getElementById('price-per-stock-input');
+  const stockTypeInfo = {
+    ESPP: 'ESPP: You paid for shares (cost deducted from salary, discount applied). Tax = gain only (sell - buy).',
+    RSU: 'RSU: Employer-paid. Tax = full sale value.',
+    STOCK: 'Stock: You bought shares on the market (brokerage). Tax = gain only (sell - buy).'
+  };
+  const pricePlaceholders = {
+    ESPP: 'ESPP: your purchase price',
+    RSU: 'RSU: vest FMV',
+    STOCK: 'Purchase price per share'
+  };
+  stockTypeSelect?.addEventListener('change', () => {
+    const val = stockTypeSelect.value;
+    if (stockTypeHelp) stockTypeHelp.textContent = stockTypeInfo[val] || '';
+    if (priceInput) priceInput.placeholder = pricePlaceholders[val] || 'e.g. 50.00';
+  });
+
+  async function openEditOperation(opId) {
+    try {
+      const r = await fetch(`/api/operations/${opId}`);
+      if (!r.ok) return;
+      const op = await r.json();
+      const form = document.getElementById('operation-form');
+      form.action = `/operations/${opId}`;
+      form.querySelector('select[name="type"]').value = op.type;
+      form.querySelector('select[name="stock_type"]').value = op.stock_type;
+      const dateInput = document.getElementById('date-input');
+      dateInput.value = op.date;
+      dateInput.disabled = false;
+      dateInput.removeAttribute('name');
+      dateInput.setAttribute('name', 'date');
+      dateInput.required = true;
+      document.getElementById('add-date-fields').classList.add('hidden');
+      document.getElementById('edit-date-field').classList.remove('hidden');
+      document.getElementById('month-select').required = false;
+      document.getElementById('day-input').required = false;
+      form.querySelector('input[name="quantity"]').value = op.quantity;
+      form.querySelector('input[name="price_per_stock"]').value = op.price_per_stock;
+      form.querySelector('select[name="currency"]').value = op.currency || 'USD';
+      form.querySelector('input[name="currency_rate"]').value = op.currency_rate || '';
+      updateCurrencyRateLabel(op.currency || 'USD');
+      form.querySelector('input[name="fee"]').value = op.fee || '';
+      document.getElementById('operation-dialog-title').textContent = 'Edit Operation';
+      document.getElementById('operation-dialog-desc').textContent = 'Update transaction details.';
+      document.getElementById('operation-dialog').classList.remove('hidden');
+    } catch (e) { console.error(e); }
+  }
+
+  function openAddOperation() {
+    const form = document.getElementById('operation-form');
+    form.action = '/operations';
+    form.reset();
+    form.querySelector('select[name="currency"]').value = 'USD';
+    updateCurrencyRateLabel('USD');
+    form.querySelector('input[name="year"]').value = document.getElementById('year-select')?.value || '{{ year }}';
+    const dateInput = document.getElementById('date-input');
+    dateInput.disabled = true;
+    dateInput.removeAttribute('name');
+    dateInput.required = false;
+    document.getElementById('add-date-fields').classList.remove('hidden');
+    document.getElementById('edit-date-field').classList.add('hidden');
+    document.getElementById('month-select').required = true;
+    document.getElementById('day-input').required = true;
+    document.getElementById('operation-dialog-title').textContent = 'Add Operation';
+    document.getElementById('operation-dialog-desc').textContent = 'Record a buy or sell transaction for ESPP, RSU, or market stock.';
+    document.getElementById('operation-dialog').classList.remove('hidden');
+  }
+
+  function closeOperationDialog() {
+    document.getElementById('operation-dialog').classList.add('hidden');
+  }
+
+  function getDateForFetch() {
+    const dateInput = document.getElementById('date-input');
+    if (dateInput && !dateInput.disabled && dateInput.value) return dateInput.value;
+    const year = document.querySelector('input[name="year"]')?.value;
+    const month = document.getElementById('month-select')?.value?.padStart(2, '0');
+    const day = document.getElementById('day-input')?.value?.padStart(2, '0');
+    if (year && month && day) return `${year}-${month}-${day}`;
+    return null;
+  }
+
+  function updateCurrencyRateLabel(currency) {
+    const label = document.getElementById('currency-rate-label');
+    if (label) label.textContent = `Currency Rate (${currency}→PLN)`;
+  }
+
+  document.getElementById('currency-select')?.addEventListener('change', () => {
+    updateCurrencyRateLabel(document.getElementById('currency-select').value);
+  });
+
+  document.getElementById('fetch-rate-btn')?.addEventListener('click', async () => {
+    const dateStr = getDateForFetch();
+    const rateInput = document.querySelector('input[name="currency_rate"]');
+    const currencySelect = document.getElementById('currency-select');
+    const currency = currencySelect?.value;
+    if (!dateStr || !currency || currency.toUpperCase() === 'PLN') return;
+    try {
+      const r = await fetch(`/api/nbp/rate/${currency}/${dateStr}`);
+      if (r.ok) {
+        const d = await r.json();
+        rateInput.value = d.rate;
+      }
+    } catch (e) { console.error(e); }
+  });
+</script>
+{% endblock %}

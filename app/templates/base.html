@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Polish Stock Tax Calculator{% endblock %}</title>
+  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['DM Sans', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            surface: '#1a1d24',
+            surfaceElevated: '#23272f',
+            border: '#2d333b',
+            accent: '#e4a853',
+            accentDim: '#b8860b',
+            muted: '#8b949e',
+            success: '#3fb950',
+            danger: '#f85149',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'DM Sans', system-ui, sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+  </style>
+</head>
+<body class="bg-[#0d1117] text-gray-200 min-h-screen">
+  <nav class="border-b border-[#2d333b] bg-[#161b22]/95 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <a href="/" class="text-xl font-semibold text-[#e4a853] hover:text-[#f0c674] transition">PIT-38 Tax</a>
+      <div class="flex gap-6">
+        <a href="/" class="text-gray-400 hover:text-white transition">Dashboard</a>
+        <a href="/tax/2025" class="text-gray-400 hover:text-white transition">Tax Report</a>
+        <a href="/nbp" class="text-gray-400 hover:text-white transition">NBP Rates</a>
+      </div>
+    </div>
+  </nav>
+  <main class="max-w-6xl mx-auto px-4 py-8">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

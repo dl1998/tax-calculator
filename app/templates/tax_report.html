@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Tax Report {{ year }} - PIT-38 Tax{% endblock %}
+{% block content %}
+<div class="space-y-8">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-3xl font-bold text-white mb-2">Tax Report {{ year }}</h1>
+      <p class="text-gray-400">PIT-38 capital gains calculation for tax year {{ year }}.</p>
+    </div>
+    <div class="flex gap-2">
+      <a href="/tax/{{ year - 1 }}" class="px-4 py-2 rounded-lg border border-[#2d333b] text-gray-400 hover:text-white transition">← {{ year - 1 }}</a>
+      <a href="/tax/{{ year + 1 }}" class="px-4 py-2 rounded-lg border border-[#2d333b] text-gray-400 hover:text-white transition">{{ year + 1 }} →</a>
+    </div>
+  </div>
+
+  <div class="grid md:grid-cols-2 gap-6">
+    <div class="p-6 rounded-xl bg-[#161b22] border border-[#2d333b]">
+      <h2 class="text-sm text-gray-400 uppercase tracking-wider mb-2">Total Income (Przychód)</h2>
+      <p class="text-2xl font-mono font-semibold {% if report.total_income_pln >= 0 %}text-[#e4a853]{% else %}text-red-400{% endif %}">
+        {{ "{:.2f}".format(report.total_income_pln) }} PLN
+      </p>
+      {% if total_income_usd is not none %}
+      <p class="text-sm text-gray-500 mt-1">≈ {{ "{:.2f}".format(total_income_usd) }} USD</p>
+      {% endif %}
+    </div>
+    <div class="p-6 rounded-xl bg-[#161b22] border border-[#2d333b]">
+      <h2 class="text-sm text-gray-400 uppercase tracking-wider mb-2">Tax (19%)</h2>
+      <p class="text-2xl font-mono font-semibold text-[#e4a853]">
+        {{ "{:.2f}".format(report.tax_pln) }} PLN
+      </p>
+      {% if tax_usd is not none %}
+      <p class="text-sm text-gray-500 mt-1">≈ {{ "{:.2f}".format(tax_usd) }} USD</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if report.sales %}
+  <div>
+    <h2 class="text-xl font-semibold text-white mb-4">Sales Breakdown</h2>
+    <div class="overflow-x-auto rounded-xl border border-[#2d333b]">
+      <table class="w-full text-left">
+        <thead class="bg-[#161b22]">
+          <tr>
+            <th class="px-4 py-3 text-gray-400 font-medium">Date</th>
+            <th class="px-4 py-3 text-gray-400 font-medium">Qty</th>
+            <th class="px-4 py-3 text-gray-400 font-medium">Lot Types</th>
+            <th class="px-4 py-3 text-gray-400 font-medium">Proceeds (PLN)</th>
+            <th class="px-4 py-3 text-gray-400 font-medium">Cost Basis (PLN)</th>
+            <th class="px-4 py-3 text-gray-400 font-medium">Fee (PLN)</th>
+            <th class="px-4 py-3 text-gray-400 font-medium">Income (PLN)</th>
+            <th class="px-4 py-3 text-gray-400 font-medium">Tax (PLN)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in report.sales %}
+          <tr class="border-t border-[#2d333b] hover:bg-[#161b22]/50">
+            <td class="px-4 py-3 font-mono text-sm">{{ s.date }}</td>
+            <td class="px-4 py-3 font-mono">{{ s.quantity }}</td>
+            <td class="px-4 py-3 text-gray-300">{{ s.matched_lots|map(attribute='stock_type')|map(attribute='value')|unique|list|join('+') }}</td>
+            <td class="px-4 py-3 font-mono">{{ "{:.2f}".format(s.proceeds_pln) }}</td>
+            <td class="px-4 py-3 font-mono">{{ "{:.2f}".format(s.cost_basis_pln) }}</td>
+            <td class="px-4 py-3 font-mono">{{ "{:.2f}".format(s.fee_pln) }}</td>
+            <td class="px-4 py-3 font-mono {% if s.income_pln >= 0 %}text-[#e4a853]{% else %}text-red-400{% endif %}">
+              {{ "{:.2f}".format(s.income_pln) }}
+            </td>
+            <td class="px-4 py-3 font-mono text-[#e4a853]">{{ "{:.2f}".format(s.tax_pln) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="py-16 text-center rounded-xl border border-[#2d333b] bg-[#161b22]/30">
+    <p class="text-gray-500">No sales in {{ year }}. Add operations and run calculations for other years.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

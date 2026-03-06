@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}NBP Currency Rates - PIT-38 Tax{% endblock %}
+{% block content %}
+<div class="space-y-8">
+  <div>
+    <h1 class="text-3xl font-bold text-white mb-2">NBP Currency Rates</h1>
+    <p class="text-gray-400">View Polish National Bank (NBP) Table A exchange rates for a selected time range.</p>
+  </div>
+
+  <div class="rounded-xl bg-[#161b22] border border-[#2d333b] p-6">
+    <form method="get" action="/nbp" class="flex flex-col sm:flex-row gap-4 items-end">
+      <div>
+        <label class="block text-sm text-gray-400 mb-1.5">Currency</label>
+        <select name="currency" class="px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition">
+          {% for c in currencies %}
+          <option value="{{ c.code }}" {% if currency == c.code %}selected{% endif %}>{{ c.code }} - {{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm text-gray-400 mb-1.5">Start Date</label>
+        <input type="date" name="start_date" value="{{ start_date }}" required class="px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition">
+      </div>
+      <div>
+        <label class="block text-sm text-gray-400 mb-1.5">End Date</label>
+        <input type="date" name="end_date" value="{{ end_date }}" required class="px-3 py-2.5 rounded-lg bg-[#0d1117] border border-[#2d333b] text-white focus:border-[#e4a853] focus:ring-1 focus:ring-[#e4a853] transition">
+      </div>
+      <button type="submit" class="px-4 py-2.5 rounded-lg bg-[#e4a853] text-[#0d1117] font-semibold hover:bg-[#f0c674] transition">
+        Load Rates
+      </button>
+    </form>
+  </div>
+
+  {% if rates %}
+  <div>
+    <h2 class="text-xl font-semibold text-white mb-4">{{ currency }} → PLN</h2>
+    <div class="overflow-x-auto rounded-xl border border-[#2d333b]">
+      <table class="w-full text-left">
+        <thead class="bg-[#161b22]">
+          <tr>
+            <th class="px-4 py-3 text-gray-400 font-medium">Date</th>
+            <th class="px-4 py-3 text-gray-400 font-medium">Rate (mid)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rates %}
+          <tr class="border-t border-[#2d333b] hover:bg-[#161b22]/50">
+            <td class="px-4 py-3 font-mono text-sm">{{ r.date }}</td>
+            <td class="px-4 py-3 font-mono text-[#e4a853]">{{ "%.4f"|format(r.rate) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="text-sm text-gray-500 mt-2">{{ rates|length }} rate(s) in range.</p>
+  </div>
+  {% else %}
+  <div class="py-16 text-center rounded-xl border border-[#2d333b] bg-[#161b22]/30">
+    <p class="text-gray-500">Select a currency and date range, then click Load Rates to view NBP exchange rates.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
